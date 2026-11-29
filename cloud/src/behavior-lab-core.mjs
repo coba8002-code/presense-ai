@@ -1,3 +1,4 @@
+import {detailReport} from './behavior-report-detail.mjs';
 export const VERSION='guardian-context-traits-v1';
 export const AXES=[
  {id:'social',name:'사람과의 거리',high:'다가감 선호',low:'거리 선호',letters:['S','C'],items:[['익숙한 방문객에게 스스로 다가가 냄새를 확인했다.',false],['보호자 외의 익숙한 사람 옆에서 편하게 머물렀다.',false],['먼저 다가갈 수 있을 때도 사람과 거리를 유지했다.',true],['상호작용이 끝난 뒤 다시 사람 가까이 왔다.',false],['사람이 있는 자리보다 조용히 떨어진 자리를 선택했다.',true],['원할 때 물러날 수 있는 상황에서 사람과의 접촉을 선택했다.',false]]},
@@ -29,25 +30,27 @@ export function buildContextReport(input,traits=null){
  const petName=bounded(input.petName,40,true),before=bounded(input.before,2000),during=bounded(input.during,2000,true),after=bounded(input.after,2000);
  const sourceNames={text:'직접 상황 설명',video:'휴대폰 영상 참고',audio:'음성 참고',cctv:'펫CCTV 장면을 보호자가 확인'};
  const observations=[['행동 전',before],['보이는 행동·들리는 소리',during],['행동 후',after]].filter(([,value])=>value).map(([label,value])=>({label,value,source:'guardian_report'}));
- const questions=[];
- if(!before)questions.push('행동 직전에 사람·소리·거리·환경에 어떤 변화가 있었나요?');
- if(!after)questions.push('자극이 사라진 뒤 무엇을 했고, 평소 상태로 돌아왔나요?');
- questions.push('지속시간·반복 횟수와 평소 대비 변화는 어떠했나요?','같은 개가 낸 소리인가요? 화면 밖 사람·동물·TV 소리는 없었나요?');
- if(input.source==='audio')questions.push('소리만으로는 자세와 발성 주체를 확인할 수 없습니다. 당시 몸의 움직임을 보셨나요?');
- if(input.source==='cctv')questions.push('사각지대·시간 오차·마이크 거리와 영상 전후 구간을 확인하셨나요?');
- if(input.source==='text')questions.push('감정 해석을 덧붙이기 전, 직접 본 움직임과 들은 소리를 구체적으로 적어 주세요.');
  const priority=input.healthConcern||input.biteRisk?'professional_review':'more_observation';
- const explanations=[];
- if(priority!=='professional_review'&&input.triggerKnown===true&&before){
-  explanations.push({title:'직전 상황과 관련된 반응 가능성',status:'unvalidated_hypothesis',support:['보호자가 직전 변화와 행동을 함께 기록했습니다.'],against:['시간상 먼저 일어났다는 사실만으로 원인을 증명하지 않습니다.','그 변화가 없었던 상황과 아직 비교하지 않았습니다.']},
-   {title:'습관·기대 또는 관찰하지 못한 맥락 가능성',status:'unvalidated_hypothesis',support:['동일 행동에는 여러 설명이 가능합니다.'],against:['반복 기록과 행동 후 변화가 부족해 설명을 선택할 수 없습니다.']});
- }
- const actions=priority==='professional_review'?['안전한 거리를 확보하고 행동을 재현하거나 개를 자극하지 마세요.','갑작스러운 건강 변화·통증 우려는 수의사에게, 물림 위험·반복 행동은 자격을 확인한 전문가에게 상담하세요.']:['자연스럽게 발생한 상황에서 전·중·후를 함께 기록해 주세요.','불편한 반응을 다시 만들거나 벌을 주지 말고 편히 물러나 쉴 수 있게 해 주세요.'];
- return {version:VERSION,kind:'guardian_context_report',created_at:new Date().toISOString(),petName,source:input.source,sourceLabel:sourceNames[input.source],model_analysis:false,training_approved:false,emotion:null,intent:null,priority,observations,explanations,questions,actions,traits,notice:'보호자 보고를 구조화한 미검증 규칙 기반 리포트 · AI 모델 분석 아님. 파일 내용 자동 인식·현재 심리 진단·의도 번역을 하지 않았습니다.'};
+ const actions=priority==='professional_review'?['안전한 거리를 확보하고 행동을 재현하거나 개를 자극하지 마세요.','갑작스러운 건강 변화·통증 우려는 수의사에게, 물림 위험·반복 행동은 자격을 확인한 전문가에게 상담하세요.']:[];
+ const report={version:VERSION,kind:'guardian_context_report',created_at:new Date().toISOString(),petName,source:input.source,sourceLabel:sourceNames[input.source],model_analysis:false,training_approved:false,emotion:null,intent:null,priority,observations,actions,traits,notice:'보호자 보고와 선택한 상황에 연결한 미검증 규칙 기반 리포트 · AI 모델 분석 아님. 파일 내용 자동 인식·현재 심리 진단·의도 번역을 하지 않았습니다.'};
+ return {...report,...detailReport(input,report)};
 }
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+export function reportSections(r){
+ const p=text=>({type:'paragraph',text}),list=items=>({type:'list',items}),caption=text=>({type:'caption',text}),sub=text=>({type:'subheading',text});
+ return [
+  {title:'1. 판단 요약',blocks:[p(r.summary),sub('이번 입력에서 구분에 중요한 점'),p(r.workingAssessment),caption(`입력 자료 ${r.coverage.reported}/${r.coverage.total}항목 · 입력 충족도이며 분석 정확도나 확률이 아닙니다.`),{type:'table',columns:['이번 사건 · 보호자 입력','값'],rows:r.measurements.map(x=>[x.label,x.value])},p(r.baseline)]},
+  {title:'2. 자료와 근거',blocks:[caption('각 E번호는 설명 후보가 참조하는 입력입니다. 보호자 보고를 독립 검증한 사실로 표시하지 않습니다.'),{type:'table',columns:['근거','관찰 항목','보고 내용'],rows:r.evidence.map(x=>[x.id,x.label,x.value])}]},
+  {title:'3. 대안 설명 비교',blocks:r.explanations.length?r.explanations.flatMap(h=>[sub(h.title),p(h.meaning),caption('검증 전 가설 · 우열이나 확률을 계산하지 않음'),sub('검토하게 하는 자료'),list(h.support),sub('반대 단서와 판단 한계'),list(h.against),sub('해석을 바꿀 수 있는 정보'),list(h.missing),p('확인 방법: '+h.check)]):[p('설명 후보 생성 보류 · 상황/직전 변화/주체를 확인하거나 건강·안전 우려를 먼저 해결해야 합니다.')]},
+  {title:'4. 심리·의도에 대해 말할 수 있는 범위',blocks:r.interpretation.map(p)},
+  {title:'5. 우선 확인할 질문',blocks:[list(r.questions)]},
+  {title:'6. 지금 할 일과 다음 관찰 계획',blocks:[sub('지금의 안전한 대응'),list(r.actions),sub('자료를 더 얻는 방법'),list(r.observationPlan),caption('관찰 횟수를 채우기 위해 불편한 상황을 재현하지 마세요. 건강·안전 우려가 있으면 기록을 더 모으기보다 상담을 우선합니다.')]},
+  {title:'7. 평소와 비교 · 성향의 활용 한계',blocks:[p(r.baseline),...r.traitsContext.map(p),...(r.traits?[caption(r.traits.notice),p('자체 설문 요약 코드: '+(r.traits.type??'관찰 부족'))]:[])]},
+  {title:'8. 일반 참고 근거와 이 보고서의 한계',blocks:[list(r.limitations),...r.references.map(x=>p(x.title+' · '+x.url)),caption('참고 문헌은 정보 수집/안전 원칙의 일반 근거입니다. 이 사례의 원인·심리 또는 자체 규칙의 정확도를 검증한 자료가 아닙니다. 전문가 검수·자동 학습·서버 저장을 하지 않았습니다.')]}
+ ];
+}
 export function reportHTML(report){
- const list=values=>'<ul>'+values.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';
- const traits=report.traits;
- return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>PetSense 관찰 리포트</title><style>body{max-width:850px;margin:40px auto;padding:24px;font:16px/1.8 system-ui;color:#203e33}h1,h2{color:#35664a}section{border:1px solid #dce7df;padding:22px;margin:20px 0;border-radius:16px}p,li{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#53675c}@media print{section{break-inside:avoid}body{margin:0}}</style></head><body><p>PetSense AI · 보호자 관찰 리포트</p><h1>${esc(report.petName)}의 그 순간</h1><small>${esc(report.created_at)} · ${esc(report.sourceLabel)} · ${esc(report.version)}</small><p>${esc(report.notice)}</p><section><h2>1. 보호자가 관찰한 사실</h2>${report.observations.map(o=>'<h3>'+esc(o.label)+'</h3><p>'+esc(o.value)+'</p><small>출처: 보호자 보고</small>').join('')}</section><section><h2>2. 가능한 설명과 판단 한계</h2>${report.explanations.length?report.explanations.map(h=>'<h3>'+esc(h.title)+'</h3><small>검증 전 가설</small>'+list(h.support)+list(h.against)).join(''):'<p>판단 유보 · 추가 정보 또는 전문가 확인이 필요합니다.</p>'}<p>현재 감정·의도: 판단 유보. 점수와 확률을 생성하지 않았습니다.</p></section><section><h2>3. 다음 확인과 안전한 행동</h2>${list(report.questions)}${list(report.actions)}</section><section><h2>4. 보호자 설문 성향 카드</h2>${traits?'<p>'+esc(traits.notice)+'</p><p>유형: '+esc(traits.type??'관찰 부족')+'</p>'+list(traits.axes.map(a=>a.name+': '+a.label+' · '+(a.score??'미산출')+'/100 · 응답 '+a.answered+'/6')):'<p>설문 미실시 · 현재 심리와 성향은 별개입니다.</p>'}</section><p>내보낸 사본은 기기에서 직접 관리하세요. 서버 저장·자동 학습·전문가 검수를 수행하지 않았습니다.</p></body></html>`;
+ const block=b=>b.type==='list'?'<ul>'+b.items.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':b.type==='table'?'<table><thead><tr>'+b.columns.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+b.rows.map(row=>'<tr>'+row.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>':b.type==='subheading'?'<h3>'+esc(b.text)+'</h3>':b.type==='caption'?'<p class="caption">'+esc(b.text)+'</p>':'<p>'+esc(b.text)+'</p>';
+ const time=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',dateStyle:'medium',timeStyle:'short'}).format(new Date(report.created_at));
+ return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>PetSense 상세 관찰 리포트</title><style>body{max-width:940px;margin:30px auto;padding:24px;font:15px/1.7 system-ui;color:#203e33}h1,h2{color:#35664a}h1{font-size:32px}h2{font-size:22px;border-bottom:1px solid #dce7df;padding-bottom:9px}h3{font-size:16px;margin:19px 0 6px}section{padding:15px 0;margin:16px 0}p,li,td{overflow-wrap:anywhere;white-space:pre-wrap}.caption,small{color:#53675c;font-size:12px}table{border-collapse:collapse;width:100%;font-size:13px;margin:18px 0}th,td{border:1px solid #dbe5da;padding:10px;text-align:left;vertical-align:top}th{background:#edf4e9}li{margin:6px 0}header{border-top:5px solid #4f7b56;padding-top:18px}header p{font-size:13px}@media print{body{font-size:13px;padding:5px;margin:0}h2,h3{break-after:avoid}tr{break-inside:avoid}thead{display:table-header-group}section{margin:8px 0}table{font-size:12px}}</style></head><body><header><p>PetSense AI · 보호자 상세 관찰 리포트</p><h1>${esc(report.petName)}의 행동을 이해하기</h1><small>생성: ${esc(time)} KST · ${esc(report.sourceLabel)} · ${esc(report.report_version)}</small><p>${esc(report.notice)}</p></header>${reportSections(report).map(s=>'<section><h2>'+esc(s.title)+'</h2>'+s.blocks.map(block).join('')+'</section>').join('')}<footer><p class="caption">내보낸 사본은 기기에서 직접 관리하세요. 이 보고서는 진단서나 전문가 판정서가 아닙니다.</p></footer></body></html>`;
 }
