@@ -13,7 +13,7 @@ Production model accuracy remains unvalidated. An optional experimental SmolVLM2
 
 ## Behavior intake, traits and reporting
 
-The device-only [behavior lab](/behavior-lab/) supports guardian context reports and an original 24-item descriptive trait survey. It performs no AI inference or CCTV connection. [Product design and input/report specification](docs/BEHAVIOR_INTAKE_TRAITS_REPORT_DESIGN.md).
+The device-only [behavior lab](https://petsense-ai-beta.vercel.app/behavior-lab/) supports guardian context reports and an original 24-item descriptive trait survey. It performs no AI inference or CCTV connection. [Product design and input/report specification](docs/BEHAVIOR_INTAKE_TRAITS_REPORT_DESIGN.md).
 
 ## Cloud test operation
 
